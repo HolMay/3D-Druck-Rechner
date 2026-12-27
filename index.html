@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#172033">
+<meta name="description" content="Einfacher 3D-Druck-Kostenrechner">
+<link rel="manifest" href="manifest.json">
+<title>3D-Druck-Rechner</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6fa;--card:#fff;--ink:#172033;--muted:#667085;--line:#e4e7ec;--accent:#16865b;--soft:#eef7f2;--shadow:0 8px 28px #17203312}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.app{max-width:620px;margin:0 auto;padding:18px 16px 36px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 22px}
+h1{font-size:23px;line-height:1.15;margin:0;font-weight:800;letter-spacing:-.4px}.sub{color:var(--muted);font-size:12px;margin-top:5px}
+.icon-btn{width:46px;height:46px;border:0;border-radius:14px;background:#e9edf3;color:var(--ink);font-size:23px;display:grid;place-items:center;cursor:pointer}
+.section{font-weight:750;margin:20px 0 10px;font-size:16px}
+.field{display:block;margin:11px 0}.field span{display:block;font-size:13px;font-weight:650;margin-bottom:6px;color:#344054}
+input{width:100%;height:46px;border:1px solid var(--line);border-radius:11px;padding:0 12px;font:inherit;background:#fff;color:var(--ink);outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #16865b1c}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:15px;box-shadow:var(--shadow)}
+.costs{margin-top:8px}.cost-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:14px}.cost-row span{color:var(--muted)}
+.total{background:var(--soft);border:1px solid #d5ecdf;border-radius:15px;padding:15px;margin-top:14px}
+.total-label{font-size:12px;color:#47715e}.total-value{font-size:30px;font-weight:850;color:var(--accent);letter-spacing:-.6px}.hint{font-size:12px;color:var(--muted)}
+.result-row{display:flex;justify-content:space-between;align-items:center;margin-top:15px;font-weight:750}.result-value{font-size:23px}.positive{color:var(--accent)}.negative{color:#c0392b}
+.btn{border:0;border-radius:12px;padding:13px 16px;font:700 15px inherit;cursor:pointer;background:var(--accent);color:white;width:100%;margin-top:18px}
+.btn.secondary{background:#eef1f5;color:var(--ink);border:1px solid var(--line)}.btn.small{width:auto;margin:0;padding:9px 12px;font-size:13px}
+.filament{border:1px solid var(--line);border-radius:13px;padding:12px;margin:10px 0;background:#fff}
+.filament-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-weight:700;font-size:14px}
+.remove{border:0;background:#fff0f0;color:#b42318;border-radius:8px;padding:7px 9px;cursor:pointer}
+.divider{height:1px;background:var(--line);margin:18px 0}
+.overlay{position:fixed;inset:0;background:#101828a8;display:none;align-items:center;justify-content:center;padding:14px;z-index:10}
+.overlay.show{display:flex}.modal{width:min(100%,560px);max-height:92dvh;overflow:auto;background:var(--bg);border-radius:20px;padding:17px;box-shadow:0 20px 70px #0005}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.modal-head h2{font-size:19px;margin:0}
+.close{border:0;background:#e9edf3;border-radius:10px;width:40px;height:40px;font-size:22px;cursor:pointer}
+.modal .section{margin-top:13px}.modal-footer{position:sticky;bottom:-17px;background:var(--bg);padding:10px 0 0}
+@media(min-width:560px){.app{padding-top:28px}.overlay{padding:24px}}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+  <div><h1>3D-Druck-Rechner</h1><div class="sub">Dein persönlicher Druckkostenrechner</div></div>
+  <button class="icon-btn" id="settingsBtn" aria-label="Erweiterte Einstellungen" title="Erweiterte Einstellungen">⚙</button>
+</header>
+
+<div class="section">Filamentverbrauch</div>
+<div id="filamentInputs"></div>
+
+<div class="section">Druckzeit</div>
+<div class="grid">
+  <label class="field"><span>Stunden</span><input id="printHours" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+  <label class="field"><span>Minuten</span><input id="printMinutes" type="number" min="0" max="59" step="1" inputmode="numeric" placeholder="0"></label>
+</div>
+
+<div class="section">Investierte Arbeitszeit</div>
+<label class="field"><span>Arbeitszeit in Minuten</span><input id="laborMinutes" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+
+<div class="section">Verkaufspreis</div>
+<label class="field"><span>Verkaufspreis (€)</span><input id="salePrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="z. B. 12,00"></label>
+
+<div class="divider"></div>
+<div class="section">Kostenübersicht</div>
+<div class="card costs">
+  <div class="cost-row"><span>Material</span><strong id="materialCost">0,00 €</strong></div>
+  <div class="cost-row"><span>Strom (geschätzt)</span><strong id="electricCost">0,00 €</strong></div>
+  <div class="cost-row"><span>Verschleiß</span><strong id="wearCost">0,00 €</strong></div>
+  <div class="cost-row"><span>Arbeitslohn</span><strong id="laborCost">0,00 €</strong></div>
+</div>
+
+<div class="total">
+  <div class="total-label">Herstellungskosten gesamt</div>
+  <div class="total-value" id="totalCost">0,00 €</div>
+  <div class="hint">Alle Kosten inklusive Arbeitszeit</div>
+</div>
+<div class="result-row"><span>Gewinn</span><span class="result-value" id="profit">0,00 €</span></div>
+<div class="result-row"><span class="hint">Marge bezogen auf den Verkaufspreis</span><span id="margin">–</span></div>
+<button class="btn secondary" id="resetBtn">↻ Neue Berechnung</button>
+</main>
+
+<div class="overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <section class="modal">
+    <div class="modal-head"><h2 id="settingsTitle">Erweiterte Einstellungen</h2><button class="close" id="closeSettings" aria-label="Schließen">×</button></div>
+    <div class="section">Filamente verwalten</div>
+    <div id="filamentSettings"></div>
+    <button class="btn secondary" id="addFilament">＋ Filament hinzufügen</button>
+    <div class="divider"></div>
+    <div class="section">Kosten-Einstellungen</div>
+    <label class="field"><span>Strompreis (€/kWh)</span><input id="electricityPrice" type="number" min="0" step="0.001"></label>
+    <label class="field"><span>Druckerleistung (Watt)</span><input id="printerWatts" type="number" min="0" step="1"></label>
+    <label class="field"><span>Verschleißkosten pro Druck (€)</span><input id="wearPerPrint" type="number" min="0" step="0.01"></label>
+    <label class="field"><span>Stundenlohn (€/Stunde)</span><input id="hourlyWage" type="number" min="0" step="0.5"></label>
+    <div class="modal-footer"><button class="btn" id="doneSettings">Schließen</button></div>
+  </section>
+</div>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ const defaults = {
+   profiles:[{id:1,name:"Filament 1",price:20}], nextId:2,
+   electricityPrice:0.34, printerWatts:75, wearPerPrint:0.10, hourlyWage:15
+ };
+ let settings = loadSettings();
+ function loadSettings(){
+   try { const saved=JSON.parse(localStorage.getItem("druckrechner-settings-v6")); if(saved && Array.isArray(saved.profiles) && saved.profiles.length) return {...defaults,...saved}; } catch(e){}
+   return structuredClone(defaults);
+ }
+ function saveSettings(){ localStorage.setItem("druckrechner-settings-v6",JSON.stringify(settings)); }
+ function num(id){ return Math.max(0,Number($(id).value)||0); }
+ function money(v){ return v.toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"; }
+ function renderFilamentInputs(){
+   $("filamentInputs").innerHTML="";
+   settings.profiles.forEach(p=>{
+     const label=document.createElement("label"); label.className="field";
+     const span=document.createElement("span"); span.textContent=p.name+" – Verbrauch in Gramm";
+     const input=document.createElement("input"); input.type="number"; input.min="0"; input.step="0.1"; input.inputMode="decimal"; input.placeholder="0"; input.value="0"; input.dataset.profileId=p.id; input.className="grams";
+     label.append(span,input); $("filamentInputs").append(label);
+     input.addEventListener("input",calculate);
+   });
+ }
+ function renderFilamentSettings(){
+   $("filamentSettings").innerHTML="";
+   settings.profiles.forEach(p=>{
+     const box=document.createElement("div"); box.className="filament";
+     const head=document.createElement("div"); head.className="filament-head";
+     const name=document.createElement("span"); name.textContent=p.name;
+     head.append(name);
+     if(settings.profiles.length>1){
+       const del=document.createElement("button"); del.className="remove"; del.textContent="Entfernen"; del.type="button";
+       del.addEventListener("click",()=>{settings.profiles=settings.profiles.filter(x=>x.id!==p.id);saveSettings();renderFilamentInputs();renderFilamentSettings();calculate();}); head.append(del);
+     }
+     const nameField=document.createElement("label"); nameField.className="field";
+     const ns=document.createElement("span"); ns.textContent="Filamentname";
+     const ni=document.createElement("input"); ni.value=p.name; ni.maxLength=35;
+     ni.addEventListener("input",()=>{p.name=ni.value||"Filament";name.textContent=p.name;const gramsInput=document.querySelector(`.grams[data-profile-id="${p.id}"]`); if(gramsInput && gramsInput.previousElementSibling) gramsInput.previousElementSibling.textContent=p.name+" – Verbrauch in Gramm";saveSettings();});
+     nameField.append(ns,ni);
+     const priceField=document.createElement("label"); priceField.className="field";
+     const ps=document.createElement("span"); ps.textContent="Preis pro kg (€)";
+     const pi=document.createElement("input"); pi.type="number";pi.min="0";pi.step="0.01";pi.value=p.price;
+     pi.addEventListener("input",()=>{p.price=Math.max(0,Number(pi.value)||0);saveSettings();calculate();});
+     priceField.append(ps,pi);box.append(head,nameField,priceField);$("filamentSettings").append(box);
+   });
+   $("addFilament").disabled=settings.profiles.length>=11;
+   $("addFilament").textContent=settings.profiles.length>=11?"Maximal 11 Filamente erreicht":"＋ Filament hinzufügen";
+ }
+ function fillSettings(){
+   $("electricityPrice").value=settings.electricityPrice;
+   $("printerWatts").value=settings.printerWatts;
+   $("wearPerPrint").value=settings.wearPerPrint;
+   $("hourlyWage").value=settings.hourlyWage;
+ }
+ function bindSetting(id,key){
+   $(id).addEventListener("input",()=>{settings[key]=Math.max(0,Number($(id).value)||0);saveSettings();calculate();});
+ }
+ bindSetting("electricityPrice","electricityPrice");bindSetting("printerWatts","printerWatts");bindSetting("wearPerPrint","wearPerPrint");bindSetting("hourlyWage","hourlyWage");
+ function calculate(){
+   let grams=0,material=0;
+   document.querySelectorAll(".grams").forEach(input=>{const g=Math.max(0,Number(input.value)||0);const p=settings.profiles.find(x=>x.id===Number(input.dataset.profileId));if(p){grams+=g;material+=g*p.price/1000;}});
+   const duration=num("printHours")+num("printMinutes")/60;
+   const electric=duration*settings.printerWatts/1000*settings.electricityPrice;
+   const labor=num("laborMinutes")/60*settings.hourlyWage;
+   const wear=(grams>0||duration>0)?settings.wearPerPrint:0;
+   const total=material+electric+labor+wear;
+   const sale=num("salePrice"),profit=sale-total,margin=sale>0?profit/sale*100:null;
+   $("materialCost").textContent=money(material);$("electricCost").textContent=money(electric);$("wearCost").textContent=money(wear);$("laborCost").textContent=money(labor);$("totalCost").textContent=money(total);
+   $("profit").textContent=money(profit);$("profit").className="result-value "+(profit>=0?"positive":"negative");
+   $("margin").textContent=margin===null?"–":margin.toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})+" %";
+ }
+ ["printHours","printMinutes","laborMinutes","salePrice"].forEach(id=>$(id).addEventListener("input",calculate));
+ function openSettings(){fillSettings();renderFilamentSettings();$("settingsOverlay").classList.add("show");document.body.style.overflow="hidden";}
+ function closeSettings(){$("settingsOverlay").classList.remove("show");document.body.style.overflow="";}
+ $("settingsBtn").addEventListener("click",openSettings);
+ $("closeSettings").addEventListener("click",closeSettings);$("doneSettings").addEventListener("click",closeSettings);
+ $("settingsOverlay").addEventListener("click",e=>{if(e.target===$("settingsOverlay"))closeSettings();});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSettings();});
+ function addFilamentProfile(){
+   // Defensive migration: older saved settings may not contain a valid nextId.
+   if(!Array.isArray(settings.profiles)) settings.profiles=[];
+   if(settings.profiles.length>=11){
+     $("addFilament").disabled=true;
+     $("addFilament").textContent="Maximal 11 Filamente erreicht";
+     return;
+   }
+   const usedIds=settings.profiles.map(p=>Number(p.id)||0);
+   const id=Math.max(Number(settings.nextId)||1,...usedIds)+1;
+   const newProfile={id,name:"Filament "+(settings.profiles.length+1),price:20};
+   settings.nextId=id;
+   settings.profiles.push(newProfile);
+   saveSettings();
+   renderFilamentInputs();
+   renderFilamentSettings();
+   calculate();
+   const cards=$("filamentSettings").querySelectorAll(".filament");
+   if(cards.length) cards[cards.length-1].scrollIntoView({behavior:"smooth",block:"nearest"});
+ }
+ $("addFilament").addEventListener("click",function(event){
+   event.preventDefault();
+   event.stopPropagation();
+   addFilamentProfile();
+ });
+ $("resetBtn").addEventListener("click",()=>{
+   document.querySelectorAll(".grams").forEach(i=>i.value="");
+   ["printHours","printMinutes","laborMinutes","salePrice"].forEach(id=>$(id).value="0");
+   calculate();window.scrollTo({top:0,behavior:"smooth"});
+ });
+ renderFilamentInputs();fillSettings();calculate();
+ if("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+})();
+</script>
+</body></html>
